@@ -53,11 +53,10 @@ export const styles = /*css*/ `
     --cm-bg: linear-gradient(180deg, rgba(28, 28, 30, 0.96) 0%, rgba(19, 19, 21, 0.98) 100%);
     --cm-surface: rgba(255, 255, 255, 0.04);
     --cm-border: rgba(255, 255, 255, 0.08);
-    --cm-text-primary: #DADADA;
-    --cm-text-secondary: #B4B4B8;
-    --cm-accent: #8A5CF5;
-    --cm-font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
-    --cm-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --cm-text-primary: #E2E8F0;
+    --cm-text-secondary: #CBD5E1;
+    --cm-accent: #818CF8;
+    --cm-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
     position: fixed;
     top: 12px;
@@ -167,7 +166,7 @@ export const styles = /*css*/ `
     height: 65%;
     display: flex;
     flex-direction: column;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(255, 255, 255, 0.025);
     overflow: hidden;
     flex-shrink: 0;
   }
@@ -207,6 +206,27 @@ export const styles = /*css*/ `
     background: rgba(255, 255, 255, 0.08);
     border-color: rgba(255, 255, 255, 0.16);
     color: #F8FAFC;
+  }
+
+  .cm-note-content {
+    flex: 1;
+    margin-right: 22px;
+    padding-block: 6px 14px;
+    padding-inline: 20px 8px;
+    overflow-y: auto;
+    font-family: var(--cm-font);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--cm-text-primary);
+    outline: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .cm-note-content:empty::before {
+    content: attr(data-placeholder);
+    color: rgba(255, 255, 255, 0.25);
+    pointer-events: none;
   }
 
   .cm-resizer {
@@ -302,49 +322,6 @@ export const styles = /*css*/ `
     word-break: break-word;
   }
 
-  .cm-msg-ai {
-    align-self: flex-start;
-    width: 100%;
-    padding-block: 4px;
-    color: var(--cm-text-secondary);
-    font-size: 13px;
-    line-height: 1.55;
-    word-break: break-word;
-  }
-
-  .cm-msg-ai p {
-    margin: 0 0 8px;
-  }
-
-  .cm-msg-ai p:last-child {
-    margin-bottom: 0;
-  }
-
-  .cm-msg-ai strong {
-    color: var(--cm-text-primary);
-    font-weight: 600;
-  }
-
-  .cm-msg-ai code {
-    padding-block: 1px;
-    padding-inline: 5px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.07);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    font-family: var(--cm-mono);
-    font-size: 12px;
-    color: #E2E8F0;
-  }
-
-  .cm-msg-ai ul {
-    margin: 4px 0 8px;
-    padding-left: 18px;
-  }
-
-  .cm-msg-ai li {
-    margin-bottom: 4px;
-  }
-
   .cm-footer {
     padding-block: 8px 16px;
     padding-inline: 20px 16px;
@@ -433,39 +410,33 @@ export const styles = /*css*/ `
 
   .cm-input,
   .cm-body,
-  .cm-note-content,
-  .cm-code-wrap pre {
+  .cm-note-content {
     scrollbar-width: auto;
     scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
   }
 
   .cm-input::-webkit-scrollbar,
   .cm-body::-webkit-scrollbar,
-  .cm-note-content::-webkit-scrollbar,
-  .cm-code-wrap pre::-webkit-scrollbar {
+  .cm-note-content::-webkit-scrollbar {
     width: 6px;
-    height: 6px;
   }
 
   .cm-input::-webkit-scrollbar-track,
   .cm-body::-webkit-scrollbar-track,
-  .cm-note-content::-webkit-scrollbar-track,
-  .cm-code-wrap pre::-webkit-scrollbar-track {
+  .cm-note-content::-webkit-scrollbar-track {
     background: transparent;
   }
 
   .cm-input::-webkit-scrollbar-thumb,
   .cm-body::-webkit-scrollbar-thumb,
-  .cm-note-content::-webkit-scrollbar-thumb,
-  .cm-code-wrap pre::-webkit-scrollbar-thumb {
+  .cm-note-content::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.24);
     border-radius: 99px;
   }
 
   .cm-input::-webkit-scrollbar-thumb:hover,
   .cm-body::-webkit-scrollbar-thumb:hover,
-  .cm-note-content::-webkit-scrollbar-thumb:hover,
-  .cm-code-wrap pre::-webkit-scrollbar-thumb:hover {
+  .cm-note-content::-webkit-scrollbar-thumb:hover {
     background: rgba(255, 255, 255, 0.42);
   }
 `;

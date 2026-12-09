@@ -1,13 +1,11 @@
 import { styles } from './styles.js';
-import { noteStyles } from './note-styles.js';
-import { createObsidianNote } from './note.js';
 
 const trigger = document.createElement('div');
 trigger.id = 'cm-trigger';
 document.body.appendChild(trigger);
 
 const styleTag = document.createElement('style');
-styleTag.textContent = styles + '\n' + noteStyles;
+styleTag.textContent = styles;
 document.head.appendChild(styleTag);
 
 const drawer = document.createElement('aside');
@@ -22,9 +20,9 @@ drawer.innerHTML = /*html*/ `
     <section class="cm-note">
       <div class="cm-note-head">
         <span class="cm-note-label">Конспект</span>
-        <button class="cm-copy-btn" type="button" title="Скопировать Markdown в Obsidian">Copy</button>
+        <button class="cm-copy-btn" type="button" title="Скопировать">Copy</button>
       </div>
-      <div class="cm-note-content" tabindex="0"></div>
+      <div class="cm-note-content" contenteditable="true" spellcheck="false" data-placeholder="Здесь появится конспект..."></div>
     </section>
 
     <div class="cm-resizer" title="Тянуть — изменить размер • Двойной клик — сбросить"></div>
@@ -59,10 +57,6 @@ const composer = drawer.querySelector('.cm-composer');
 const input = drawer.querySelector('.cm-input');
 const sendBtn = drawer.querySelector('.cm-send');
 
-const starterNote = `[[js]]\n## Что это\n\n##### Объект - это структура данных, которая хранит значения в виде пар \`ключ:\` \`значение\`\n\n## Когда использовать\n\n> [!tip]\n>\n> - Когда нужно хранить связанные данные (пользователь, товар, сборка)\n> - Когда нужно группировать свойства и методы\n> - Когда нужно передавать данные между функциями\n\n#### Создание объекта\n\`\`\`js\nlet user = {} // тоже объект\n\`\`\`\n---\n\`\`\`js\nlet user = {\n  name: 'Dima',\n  'age': 15, // можно оборачивать ключ в ковычки\n}\n\`\`\``;
-
-const note = createObsidianNote(noteContent, starterNote);
-
 let closeMorphTimer = null;
 
 const setDrawerOpen = (isOpen) => {
@@ -74,7 +68,6 @@ const setDrawerOpen = (isOpen) => {
     drawer.classList.add('open');
     trigger.classList.add('is-hidden');
   } else {
-    note.closeEditor();
     drawer.classList.add('is-closing');
     drawer.classList.remove('open');
     if (drawer.contains(document.activeElement)) {
@@ -90,15 +83,8 @@ const setDrawerOpen = (isOpen) => {
 let lastBackquoteTime = 0;
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (note.isEditing()) {
-      e.preventDefault();
-      note.closeEditor();
-      return;
-    }
-    if (drawer.classList.contains('open')) {
-      setDrawerOpen(false);
-    }
+  if (e.key === 'Escape' && drawer.classList.contains('open')) {
+    setDrawerOpen(false);
     return;
   }
 
@@ -264,7 +250,7 @@ resizer.addEventListener('dblclick', () => {
 });
 
 copyBtn.addEventListener('click', () => {
-  navigator.clipboard.writeText(note.getMarkdown());
+  navigator.clipboard.writeText(noteContent.innerText);
   copyBtn.textContent = 'Copied';
   setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
 });
@@ -285,23 +271,6 @@ const sendMessage = () => {
   input.style.height = '18px';
   input.style.overflowY = 'hidden';
   body.scrollTop = body.scrollHeight;
-
-  setTimeout(() => {
-    note.setMarkdown(
-      `[[js]]\n## ${text}\n\n> [!tip]\n> - Основные тезисы оформлены в стиле **Obsidian**\n> - Кликни в любую строку — раскроется только она\n\n---\n\`\`\`js\nconst example = {\n  topic: '${text}',\n  ready: true\n}\n\`\`\``
-    );
-
-    const aiMsg = document.createElement('div');
-    aiMsg.className = 'cm-msg-ai';
-    aiMsg.innerHTML = `
-      <p>Обновил конспект сверху по запросу <strong>«${text}»</strong>.</p>
-      <ul>
-        <li>Модуль конспекта работает из <code>src/note.js</code> и <code>src/note-styles.js</code>.</li>
-      </ul>
-    `;
-    body.appendChild(aiMsg);
-    body.scrollTop = body.scrollHeight;
-  }, 450);
 };
 
 input.addEventListener('input', () => {
