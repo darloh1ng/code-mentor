@@ -536,7 +536,7 @@ export const styles = /*css*/ `
   }
 
   .cm-rail-space .cm-rail-default-tick.is-snapped {
-    opacity: 1;
+    opacity: 0.65;
     transform: translateY(-50%) scale(1.25);
   }
 

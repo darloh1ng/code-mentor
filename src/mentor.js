@@ -839,7 +839,10 @@ loadSavedNote();
 let spyRaf = 0;
 
 noteContent.addEventListener('scroll', () => {
-  scrollTopBtn.classList.toggle('is-visible', noteContent.scrollTop > 120);
+  scrollTopBtn.classList.toggle(
+    'is-visible',
+    noteContent.scrollTop > noteContent.clientHeight * 1.5
+  );
 
   if (spyRaf) return;
 
