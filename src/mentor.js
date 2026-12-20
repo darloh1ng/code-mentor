@@ -132,7 +132,7 @@ drawer.innerHTML = /*html*/ `
 
           <div class="cm-rail-list cm-rail-list--log" data-rail="chat"></div>
 
-          <button class="cm-railпше-more" type="button" tabindex="-1" aria-label="Показать ещё">
+          <button class="cm-railп-more" type="button" tabindex="-1" aria-label="Показать ещё">
             <span>ещё <span class="cm-rail-more-n"></span></span>
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
               <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
