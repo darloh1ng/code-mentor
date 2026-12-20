@@ -4,6 +4,10 @@ const trigger = document.createElement('div');
 trigger.id = 'cm-trigger';
 document.body.appendChild(trigger);
 
+const closeEdge = document.createElement('div');
+closeEdge.id = 'cm-close-edge';
+document.body.appendChild(closeEdge);
+
 const styleTag = document.createElement('style');
 styleTag.textContent = styles;
 document.head.appendChild(styleTag);
@@ -43,11 +47,21 @@ drawer.innerHTML = /*html*/ `
 
       <footer class="cm-footer">
         <div class="cm-composer">
+          <div class="cm-attach-menu" id="cm-attach-menu" inert>
+            <button class="cm-attach-item cm-add-file" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 15V3.5M12 3.5L7.5 8M12 3.5L16.5 8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 14V17.5C4 19.15 5.35 20.5 7 20.5H17C18.65 20.5 20 19.15 20 17.5V14" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>Добавить файл</span>
+            </button>
+          </div>
+
           <div class="cm-attachments"></div>
           <div class="cm-composer-row">
             <input class="cm-file-input" type="file" multiple hidden />
 
-            <button class="cm-tool-btn cm-attach-btn" type="button" title="Прикрепить файл или изображение">
+            <button class="cm-tool-btn cm-attach-btn" type="button" aria-label="Прикрепить файл" aria-expanded="false" aria-controls="cm-attach-menu">
               <svg width="16.8" height="16.8" viewBox="0 0 16 16" fill="none">
                 <path d="M8 2.9V13.1M2.9 8H13.1" stroke="currentColor" stroke-width="1.58" stroke-linecap="round"/>
               </svg>
@@ -140,6 +154,8 @@ const composer = drawer.querySelector('.cm-composer');
 const attachmentsBox = drawer.querySelector('.cm-attachments');
 const fileInput = drawer.querySelector('.cm-file-input');
 const attachBtn = drawer.querySelector('.cm-attach-btn');
+const attachMenu = drawer.querySelector('.cm-attach-menu');
+const addFileBtn = drawer.querySelector('.cm-add-file');
 const micBtn = drawer.querySelector('.cm-mic-btn');
 const input = drawer.querySelector('.cm-input');
 const sendBtn = drawer.querySelector('.cm-send');
@@ -154,14 +170,20 @@ const chatCount = drawer.querySelector('[data-count="chat"]');
 
 const COMPACT_WIDTH = 420;
 const STORAGE_NOTE_KEY = 'cm_note_text_v1';
-const STORAGE_RAIL_KEY = 'cm_rail_ratio_v1';
+const STORAGE_RAIL_KEY = 'cm_rail_ratio_v2';
 const RAIL_FADE_TOP = 16;
 const RAIL_FADE_BOTTOM = 44;
-const RAIL_DEFAULT_RATIO = 60;
+let railDefaultRatio = 60;
 const RAIL_MIN_HEIGHT = 96;
 const DEFAULT_RATIO = 65;
 const SWIPE_THRESHOLD = 5;
 const SWIPE_SMOOTHNESS = 21;
+const PULL_THRESHOLD = 52;
+const PULL_MAX = 42;
+const PILL_PULL_MAX = 11;
+const PULL_RESISTANCE = 59;
+const PULL_SMOOTHNESS = 23;
+const PULL_CLOSE_DURATION = 490;
 const RESIZE_SMOOTHNESS = 29;
 const SNAP_SMOOTHNESS = 52;
 const RESET_SMOOTHNESS = 76;
@@ -187,7 +209,7 @@ let drawerMode = 'closed';
 let outlineItems = [];
 let chatItems = [];
 let spyLocked = false;
-let railRatio = RAIL_DEFAULT_RATIO;
+let railRatio = null;
 let noteKeepBottom = false;
 let activeGesture = null;
 let previousSelect = '';
@@ -448,7 +470,7 @@ const renderRailSection = (container, countEl, items, emptyText, { reveal = fals
     });
 });
 
-const railMotion = createSmoothMotion(RAIL_DEFAULT_RATIO, (value) => {
+const railMotion = createSmoothMotion(railDefaultRatio, (value) => {
   railSpace.style.setProperty('--cm-rail-ratio', value + '%');
 });
 
@@ -460,6 +482,26 @@ const noteMotion = createSmoothMotion(DEFAULT_RATIO, (value) => {
   }
 });
 
+const updateRailDefault = () => {
+  const workspaceRect = workspace.getBoundingClientRect();
+  const railRect = railSpace.getBoundingClientRect();
+
+  if (!railRect.height || !workspaceRect.height) return;
+
+  const defaultY =
+    workspaceRect.top +
+    workspaceRect.height * (DEFAULT_RATIO / 100) +
+    0.5;
+
+  railDefaultRatio = clamp(
+    ((defaultY - railRect.top) / railRect.height) * 100,
+    0,
+    100
+  );
+
+  railSpace.style.setProperty('--cm-rail-default', railDefaultRatio + '%');
+};
+
 const getRailLimits = () => {
   const height = railSpace.clientHeight;
 
@@ -467,32 +509,49 @@ const getRailLimits = () => {
 
   const min = Math.min(40, Math.max(12, (RAIL_MIN_HEIGHT / height) * 100));
 
-  return { min, max: 100 - min };
+  return {
+    min: Math.min(min, railDefaultRatio),
+    max: Math.max(100 - min, railDefaultRatio),
+  };
+};
+
+const renderRailRatio = (duration = 0) => {
+  const { min, max } = getRailLimits();
+  const value = clamp(railRatio ?? railDefaultRatio, min, max);
+
+  railMotion.move(value, duration);
+
+  railResizer.setAttribute('aria-valuenow', Math.round(value));
+  railResizer.setAttribute('aria-valuemin', Math.ceil(min));
+  railResizer.setAttribute('aria-valuemax', Math.floor(max));
 };
 
 const applyRailRatio = (value, duration = 0) => {
   const { min, max } = getRailLimits();
 
-  railRatio = clamp(value, min, max);
+  railRatio = Math.abs(value - railDefaultRatio) < 0.001
+    ? null
+    : clamp(value, min, max);
 
-  railMotion.move(railRatio, duration);
-
-  railResizer.setAttribute('aria-valuenow', Math.round(railRatio));
-  railResizer.setAttribute('aria-valuemin', Math.ceil(min));
-  railResizer.setAttribute('aria-valuemax', Math.floor(max));
+  renderRailRatio(duration);
 };
 
 const saveRailRatio = () => {
-  localStorage.setItem(STORAGE_RAIL_KEY, String(railRatio));
+  if (railRatio === null) {
+    localStorage.removeItem(STORAGE_RAIL_KEY);
+  } else {
+    localStorage.setItem(STORAGE_RAIL_KEY, String(railRatio));
+  }
 };
 
 const savedRailRatio = Number(localStorage.getItem(STORAGE_RAIL_KEY));
 
-applyRailRatio(
-  Number.isFinite(savedRailRatio) && savedRailRatio > 0
-    ? savedRailRatio
-    : RAIL_DEFAULT_RATIO
-);
+if (Number.isFinite(savedRailRatio) && savedRailRatio > 0 && savedRailRatio < 100) {
+  railRatio = savedRailRatio;
+}
+
+updateRailDefault();
+renderRailRatio();
 
 const setupResizer = ({
   name,
@@ -500,7 +559,7 @@ const setupResizer = ({
   container,
   tick,
   motion,
-  defaultRatio,
+  getDefaultRatio,
   getLimits,
   apply,
   onStart,
@@ -532,7 +591,7 @@ const setupResizer = ({
 
     handle.classList.add('is-snapped');
 
-    apply(defaultRatio, RESET_SMOOTHNESS);
+    apply(getDefaultRatio(), RESET_SMOOTHNESS);
     flashSnap();
 
     wasSnapped = true;
@@ -559,7 +618,7 @@ const setupResizer = ({
     pointerId = e.pointerId;
     startY = e.clientY;
     dragOffset = e.clientY - (rect.top + rect.height / 2);
-    wasSnapped = Math.abs(motion.get() - defaultRatio) < 0.1;
+    wasSnapped = Math.abs(motion.get() - getDefaultRatio()) < 0.1;
 
     handle.classList.remove('is-snapped');
     handle.classList.add('is-dragging');
@@ -583,6 +642,7 @@ const setupResizer = ({
     if (!rect.height) return;
 
     const y = e.clientY - rect.top - dragOffset;
+    const defaultRatio = getDefaultRatio();
     const defaultY = rect.height * (defaultRatio / 100);
     const distance = Math.abs(y - defaultY);
     const snapDistance = wasSnapped ? 19 : 12;
@@ -666,7 +726,7 @@ setupResizer({
   container: railSpace,
   tick: railDefaultTick,
   motion: railMotion,
-  defaultRatio: RAIL_DEFAULT_RATIO,
+  getDefaultRatio: () => railDefaultRatio,
   getLimits: getRailLimits,
   apply: applyRailRatio,
   onFinish: saveRailRatio,
@@ -678,7 +738,7 @@ setupResizer({
   container: workspace,
   tick: defaultTick,
   motion: noteMotion,
-  defaultRatio: DEFAULT_RATIO,
+  getDefaultRatio: () => DEFAULT_RATIO,
   getLimits: () => ({ min: 20, max: 85 }),
   apply: (value, duration) => noteMotion.move(value, duration),
   onStart: () => {
@@ -686,15 +746,32 @@ setupResizer({
   },
 });
 
-new ResizeObserver(() => {
-  if (activeGesture === 'rail') return;
+let lastWorkspaceHeight = 0;
+let lastRailHeight = 0;
 
-  const { min, max } = getRailLimits();
+const splitObserver = new ResizeObserver(() => {
+  const workspaceHeight = workspace.getBoundingClientRect().height;
+  const railHeight = railSpace.getBoundingClientRect().height;
 
-  if (railRatio < min || railRatio > max) {
-    applyRailRatio(railRatio, 36);
+  if (
+    workspaceHeight === lastWorkspaceHeight &&
+    railHeight === lastRailHeight
+  ) {
+    return;
   }
-}).observe(railSpace);
+
+  lastWorkspaceHeight = workspaceHeight;
+  lastRailHeight = railHeight;
+
+  updateRailDefault();
+
+  if (activeGesture !== 'rail') {
+    renderRailRatio();
+  }
+});
+
+splitObserver.observe(workspace);
+splitObserver.observe(railSpace);
 
 const getSpyIndex = () => {
   if (outlineItems.length === 0) return -1;
@@ -896,7 +973,9 @@ const renderSwipe = (position) => {
   const compact = swipeCompactWidth;
   const wide = swipeWideWidth;
   const width = clamp(position, compact, wide);
-  const offset = Math.max(0, compact - position);
+  const offset = position > wide
+    ? -(position - wide)
+    : Math.max(0, compact - position);
 
   const progress = wide > compact
     ? clamp((width - compact) / (wide - compact), 0, 1)
@@ -916,12 +995,30 @@ const renderSwipe = (position) => {
 
 const swipeMotion = createSmoothMotion(0, renderSwipe);
 
+const getPullDistance = (distance) => {
+  return PULL_MAX * (1 - Math.exp(-distance / PULL_RESISTANCE));
+};
+
+const updatePullEffect = (distance) => {
+  const pull = PILL_PULL_MAX * (1 - Math.exp(-distance / 48));
+
+  edgeHandle.style.setProperty('--cm-pill-pull', -pull + 'px');
+};
+
+const clearPullEffect = () => {
+  edgeHandle.style.removeProperty('--cm-pill-pull');
+};
+
 const setDrawerMode = (mode) => {
   if (mode === 'wide' && getWideWidth() <= getCompactWidth() + 1) {
     mode = 'compact';
   }
 
   drawerMode = mode;
+
+  if (mode === 'closed') {
+    closeAttachMenu();
+  }
 
   drawer.classList.remove('is-swiping');
   drawer.classList.toggle('open', mode !== 'closed');
@@ -937,6 +1034,8 @@ const setDrawerMode = (mode) => {
 
   trigger.classList.toggle('is-hidden', mode !== 'closed');
 
+  closeEdge.classList.toggle('is-visible', mode !== 'closed');
+
   railResizer.tabIndex = mode === 'wide' ? 0 : -1;
   rail.inert = mode !== 'wide';
 
@@ -949,6 +1048,73 @@ const setDrawerMode = (mode) => {
   } else {
     drawer.inert = false;
   }
+};
+
+closeEdge.addEventListener('click', () => {
+  if (activeGesture) return;
+
+  setDrawerMode('closed');
+});
+
+const launchDrawer = () => {
+  if (reducedMotion.matches) {
+    edgeHandle.classList.remove('is-dragging');
+
+    clearPullEffect();
+
+    setDrawerMode('closed');
+    return;
+  }
+
+  if (!lockGesture('launch', 'default')) return;
+
+  const start = getComputedStyle(drawer).transform;
+
+  drawer.classList.add('is-launching');
+  drawer.inert = true;
+
+  const animation = drawer.animate(
+    [
+      {
+        transform: start,
+        offset: 0,
+        easing: 'cubic-bezier(0.42, 0, 0.72, 0.48)',
+      },
+      {
+        transform: 'translateX(13%)',
+        offset: 0.24,
+        easing: 'cubic-bezier(0.2, 0.68, 0.22, 1)',
+      },
+      {
+        transform: 'translateX(calc(100% + 48px))',
+        offset: 1,
+      },
+    ],
+    {
+      duration: PULL_CLOSE_DURATION,
+      fill: 'forwards',
+    }
+  );
+
+  const finish = () => {
+    edgeHandle.classList.remove('is-dragging');
+
+    clearPullEffect();
+
+    drawer.classList.remove('is-launching');
+
+    setDrawerMode('closed');
+
+    drawer.getBoundingClientRect();
+
+    animation.oncancel = null;
+    animation.cancel();
+
+    unlockGesture('launch');
+  };
+
+  animation.onfinish = finish;
+  animation.oncancel = finish;
 };
 
 const startSwipe = (e) => {
@@ -977,7 +1143,7 @@ const startSwipe = (e) => {
   const rect = drawer.getBoundingClientRect();
 
   swipeStartPosition = modeAtStart === 'closed'
-    ? -24
+    ? -48
     : clamp(window.innerWidth - 12 - rect.left, 0, swipeWideWidth);
 
   swipeZone.setPointerCapture(e.pointerId);
@@ -1017,9 +1183,25 @@ const moveSwipe = (e) => {
   let position = swipeStartPosition - currentDeltaX;
 
   if (modeAtStart === 'wide') {
+    if (swipeZone === edgeHandle && currentDeltaX < 0) {
+      const distance = -currentDeltaX;
+      const pull = getPullDistance(distance);
+
+      updatePullEffect(distance);
+
+      swipeMotion.move(
+        swipeWideWidth + pull,
+        PULL_SMOOTHNESS
+      );
+
+      return;
+    }
+
+    clearPullEffect();
+
     position = clamp(position, swipeCompactWidth, swipeWideWidth);
   } else {
-    position = clamp(position, -24, swipeWideWidth);
+    position = clamp(position, -48, swipeWideWidth);
   }
 
   swipeMotion.move(position, SWIPE_SMOOTHNESS);
@@ -1056,12 +1238,38 @@ const finishSwipe = (e) => {
 
   swipeMotion.stop();
 
+  unlockGesture('drawer');
+
+  const shouldLaunch =
+    !cancelled &&
+    hasMoved &&
+    modeAtStart === 'wide' &&
+    zone === edgeHandle &&
+    -currentDeltaX >= PULL_THRESHOLD;
+
+  if (shouldLaunch) {
+    launchDrawer();
+    return;
+  }
+
   edgeHandle.classList.remove('is-dragging');
 
-  unlockGesture('drawer');
+  clearPullEffect();
 
   if (cancelled) {
     setDrawerMode(modeAtStart);
+    return;
+  }
+
+  if (
+    hasMoved &&
+    modeAtStart === 'wide' &&
+    zone === edgeHandle &&
+    currentDeltaX < 0
+  ) {
+    drawer.getBoundingClientRect();
+
+    setDrawerMode('wide');
     return;
   }
 
@@ -1151,6 +1359,13 @@ document.addEventListener('keydown', (e) => {
   if (activeGesture) return;
 
   if (e.key === 'Escape' && drawerMode !== 'closed') {
+    if (isAttachMenuOpen) {
+      e.preventDefault();
+
+      closeAttachMenu(true);
+      return;
+    }
+
     setDrawerMode('closed');
     return;
   }
@@ -1281,10 +1496,67 @@ const renderAttachments = () => {
   });
 };
 
+let isAttachMenuOpen = false;
+
+const openAttachMenu = () => {
+  isAttachMenuOpen = true;
+
+  attachMenu.inert = false;
+  attachMenu.classList.add('is-open');
+  attachBtn.classList.add('is-active');
+  attachBtn.setAttribute('aria-expanded', 'true');
+};
+
+const closeAttachMenu = (restoreFocus = false) => {
+  if (!isAttachMenuOpen) return;
+
+  isAttachMenuOpen = false;
+
+  attachMenu.classList.remove('is-open');
+  attachBtn.classList.remove('is-active');
+  attachBtn.setAttribute('aria-expanded', 'false');
+
+  if (restoreFocus) {
+    attachBtn.focus({ preventScroll: true });
+  }
+
+  attachMenu.inert = true;
+};
+
 attachBtn.addEventListener('click', (e) => {
   e.stopPropagation();
 
+  if (isAttachMenuOpen) {
+    closeAttachMenu();
+  } else {
+    openAttachMenu();
+
+    if (e.detail === 0) {
+      addFileBtn.focus({ preventScroll: true });
+    }
+  }
+});
+
+addFileBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+
+  closeAttachMenu(true);
+
   fileInput.click();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  if (!isAttachMenuOpen) return;
+  if (attachMenu.contains(e.target) || attachBtn.contains(e.target)) return;
+
+  closeAttachMenu();
+}, true);
+
+document.addEventListener('focusin', (e) => {
+  if (!isAttachMenuOpen) return;
+  if (attachMenu.contains(e.target) || attachBtn.contains(e.target)) return;
+
+  closeAttachMenu();
 });
 
 fileInput.addEventListener('change', () => {
@@ -1384,7 +1656,7 @@ micBtn.addEventListener('click', (e) => {
 });
 
 composer.addEventListener('click', (e) => {
-  if (!e.target.closest('button, input')) {
+  if (!e.target.closest('button, input, .cm-attach-menu')) {
     input.focus();
   }
 });

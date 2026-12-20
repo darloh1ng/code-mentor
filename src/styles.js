@@ -15,6 +15,22 @@ export const styles = /*css*/ `
     user-select: none;
   }
 
+  #cm-close-edge {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 12px;
+    height: 100vh;
+    z-index: 999999;
+    background: transparent;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  #cm-close-edge.is-visible {
+    pointer-events: auto;
+  }
+
   #cm-trigger::after,
   .cm-edge-handle::after {
     content: '';
@@ -31,7 +47,8 @@ export const styles = /*css*/ `
       background-color 0.72s cubic-bezier(0.16, 1, 0.3, 1),
       box-shadow 0.72s cubic-bezier(0.16, 1, 0.3, 1),
       opacity 0.45s ease,
-      transform 0.27s ease;
+      transform 0.27s ease,
+      translate 0.52s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   #cm-trigger.is-hidden {
@@ -40,6 +57,10 @@ export const styles = /*css*/ `
 
   #cm-trigger.is-hidden::after {
     opacity: 0;
+  }
+
+  #cm-trigger:not(.is-hidden)::after {
+    transition-duration: 0.72s, 0.72s, 0.72s, 0.72s, 0.29s, 0.27s, 0.52s;
   }
 
   #cm-trigger:hover::after,
@@ -85,7 +106,7 @@ export const styles = /*css*/ `
       0 24px 48px rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;
-    transform: translateX(calc(100% + 24px));
+    transform: translateX(calc(100% + 48px));
     pointer-events: none;
     transition:
       transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
@@ -137,6 +158,11 @@ export const styles = /*css*/ `
   .cm-edge-handle::after {
     position: relative;
     pointer-events: none;
+    translate: var(--cm-pill-pull, 0px) 0;
+  }
+
+  #cm-drawer .cm-edge-handle.is-dragging::after {
+    transition-duration: 0.16s, 0.16s, 0.16s, 0.16s, 0.16s, 0.16s, 0.09s;
   }
 
   #cm-drawer:not(.open):not(.is-swiping) .cm-edge-handle::after {
@@ -146,6 +172,23 @@ export const styles = /*css*/ `
   .cm-edge-handle:active,
   .cm-edge-handle.is-dragging {
     cursor: grabbing;
+  }
+
+  #cm-drawer.is-launching {
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  #cm-drawer.is-launching .cm-edge-handle::after {
+    transition: none;
+    opacity: 1;
+    width: 5.3px;
+    height: 91px;
+    transform: scaleY(0.96);
+    background: rgba(148, 163, 184, 0.68);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.6),
+      0 4px 14px rgba(0, 0, 0, 0.13);
   }
 
   .cm-header {
@@ -510,7 +553,7 @@ export const styles = /*css*/ `
 
   .cm-rail-default-tick {
     position: absolute;
-    top: 60%;
+    top: var(--cm-rail-default, 60%);
     left: -9px;
     width: 12px;
     height: 12px;
@@ -925,6 +968,7 @@ export const styles = /*css*/ `
   }
 
   .cm-composer {
+    position: relative;
     width: 100%;
     max-width: 680px;
     display: flex;
@@ -1027,6 +1071,113 @@ export const styles = /*css*/ `
   .cm-tool-btn:hover {
     background: rgba(255, 255, 255, 0.08);
     color: #F8FAFC;
+  }
+
+  .cm-attach-btn svg {
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .cm-attach-btn.is-active {
+    background: rgba(255, 255, 255, 0.09);
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .cm-attach-btn.is-active svg {
+    transform: rotate(45deg);
+  }
+
+  .cm-attach-menu {
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 232px;
+    min-height: 164px;
+    max-width: 100%;
+    padding: 8px;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.075);
+    border-radius: 23px;
+    background: rgba(34, 34, 37, 0.98);
+    backdrop-filter: blur(24px);
+    box-shadow:
+      0 16px 42px rgba(0, 0, 0, 0.32),
+      0 4px 12px rgba(0, 0, 0, 0.13),
+      inset 0 1px 0 rgba(255, 255, 255, 0.025);
+    cursor: default;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(8px) scale(0.965);
+    transform-origin: 24px bottom;
+    transition:
+      opacity 0.2s ease,
+      transform 0.27s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0s linear 0.27s;
+  }
+
+  .cm-attach-menu.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+    transition:
+      opacity 0.25s ease,
+      transform 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s;
+  }
+
+  .cm-attach-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 41px;
+    padding: 10px 13px;
+    border: 0;
+    border-radius: 15px;
+    box-sizing: border-box;
+    background: transparent;
+    font-family: var(--cm-font);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    letter-spacing: -0.005em;
+    text-align: left;
+    color: rgba(255, 255, 255, 0.82);
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+    transition:
+      background-color 0.29s ease,
+      color 0.27s ease;
+  }
+
+  .cm-attach-item svg {
+    display: block;
+    flex-shrink: 0;
+    color: rgba(255, 255, 255, 0.62);
+    transition: color 0.27s ease;
+  }
+
+  .cm-attach-item:hover,
+  .cm-attach-item:focus-visible {
+    background: rgba(255, 255, 255, 0.055);
+    color: #FFFFFF;
+    outline: none;
+  }
+
+  .cm-attach-item:hover svg,
+  .cm-attach-item:focus-visible svg {
+    color: rgba(255, 255, 255, 0.92);
+  }
+
+  .cm-attach-item:active {
+    background: rgba(255, 255, 255, 0.085);
+    transition-duration: 0.12s;
   }
 
   .cm-tool-btn.is-recording {
