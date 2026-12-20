@@ -91,8 +91,13 @@ drawer.innerHTML = /*html*/ `
         <div class="cm-rail-group cm-rail-group--outline">
           <div class="cm-rail-title">
             <span class="cm-rail-title-text">
-              <svg class="cm-rail-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M3 2.75V11.25C3 12.08 3.67 12.75 4.5 12.75H6.25M3 7.75H6.25M3 2.75H12.75M8.75 7.75H12.75M8.75 12.75H11.25" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <svg class="cm-rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16 19H3"/>
+                <path d="M16 12H3"/>
+                <path d="M21 5h.01"/>
+                <path d="M21 12h.01"/>
+                <path d="M21 19h.01"/>
+                <path d="M16 5H3"/>
               </svg>
               <span>Темы</span>
             </span>
@@ -115,10 +120,10 @@ drawer.innerHTML = /*html*/ `
         <div class="cm-rail-group cm-rail-group--chat">
           <div class="cm-rail-title">
             <span class="cm-rail-title-text">
-              <svg class="cm-rail-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M2.5 3.25H11.5M6 8H13.5M2.5 12.75H9.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/>
-                <circle cx="13.5" cy="3.25" r="0.75" fill="currentColor"/>
-                <circle cx="2.5" cy="8" r="0.75" fill="currentColor"/>
+              <svg class="cm-rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 7v5l4 2"/>
+                <path d="M3 3v5h5"/>
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
               </svg>
               <span>Чат</span>
             </span>
@@ -127,7 +132,7 @@ drawer.innerHTML = /*html*/ `
 
           <div class="cm-rail-list cm-rail-list--log" data-rail="chat"></div>
 
-          <button class="cm-rail-more" type="button" tabindex="-1" aria-label="Показать ещё">
+          <button class="cm-railпше-more" type="button" tabindex="-1" aria-label="Показать ещё">
             <span>ещё <span class="cm-rail-more-n"></span></span>
             <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
               <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
