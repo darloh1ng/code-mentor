@@ -329,7 +329,6 @@ export const styles = /*css*/ `
     flex: 1;
     min-width: 0;
     min-height: 0;
-    margin-right: 6px;
     padding-block: 6px 24px;
     padding-inline: max(20px, calc((100% - 604px) / 2));
     box-sizing: border-box;
@@ -895,7 +894,6 @@ export const styles = /*css*/ `
     flex: 1;
     min-height: 0;
     min-width: 0;
-    margin-right: 6px;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1256,48 +1254,59 @@ export const styles = /*css*/ `
     transform: scale(0.93);
   }
 
+  .cm-scroll-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cm-scrollbar {
+    position: absolute;
+    top: 4px;
+    right: 0;
+    bottom: 4px;
+    width: 14px;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    touch-action: none;
+    user-select: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .cm-scrollbar.is-visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .cm-scrollbar-thumb {
+    position: absolute;
+    top: 0;
+    right: 3px;
+    width: 6px;
+    min-height: 32px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.1);
+    will-change: transform;
+    transition: background-color 0.2s ease;
+  }
+
+  .cm-scrollbar:hover .cm-scrollbar-thumb,
+  .cm-scrollbar.is-dragging .cm-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
   .cm-note-content,
   .cm-body {
-    scrollbar-width: auto;
-    scrollbar-color: rgba(255, 255, 255, 0.24) rgba(255, 255, 255, 0.02);
+    scrollbar-width: none;
   }
 
   .cm-note-content::-webkit-scrollbar,
   .cm-body::-webkit-scrollbar {
-    width: 14px;
-  }
-
-  .cm-note-content::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.025);
-    border-radius: 99px;
-    margin-block: 4px;
-  }
-
-  .cm-body::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .cm-note-content::-webkit-scrollbar-thumb,
-  .cm-body::-webkit-scrollbar-thumb {
-    background-color: rgba(255, 255, 255, 0.22);
-    border-radius: 99px;
-    border: 4px solid transparent;
-    background-clip: content-box;
-    min-height: 36px;
-  }
-
-  .cm-note-content::-webkit-scrollbar-thumb:hover,
-  .cm-body::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(255, 255, 255, 0.48);
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-
-  .cm-note-content::-webkit-scrollbar-thumb:active,
-  .cm-body::-webkit-scrollbar-thumb:active {
-    background-color: rgba(255, 255, 255, 0.68);
-    border: 2px solid transparent;
-    background-clip: content-box;
+    display: none;
   }
 
   .cm-input::-webkit-scrollbar {
