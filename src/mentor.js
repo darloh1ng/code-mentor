@@ -1,6 +1,6 @@
 import { setupChat } from './features/chat.js';
 import { setupNoteEditor } from './features/noteEditor.js';
-import { styles } from './styles.js';
+import { styles } from './styles/index.js';
 import { setupDrawer } from './ui/drawer.js';
 import { setupRail } from './ui/rail.js';
 import { setupWorkspaceSplitters } from './ui/resizer.js';

@@ -3,7 +3,7 @@ import { createSmoothMotion } from '../core/motion.js';
 import { clamp } from '../core/utils.js';
 
 export const setupScrollbar = (container, onUserScroll) => {
-  const wrap = container.parentElement;
+  const wrap = container.closest('.cm-scroll-wrap') || container.parentElement;
   const track = document.createElement('div');
   track.className = 'cm-scrollbar';
 

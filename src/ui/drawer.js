@@ -357,8 +357,6 @@ export const setupDrawer = ({
       zone === edgeHandle &&
       currentDeltaX < 0
     ) {
-      drawer.getBoundingClientRect();
-
       setDrawerMode('wide');
       return;
     }
@@ -507,7 +505,7 @@ export const setupDrawer = ({
           active.setSelectionRange(pos - 1, pos - 1);
           active.dispatchEvent(new Event('input', { bubbles: true }));
         }
-      } else if (active.isContentEditable) {
+      } else if (active.isContentEditable && !active.closest('.cm-editor')) {
         const selection = window.getSelection();
 
         if (selection?.rangeCount && selection.isCollapsed) {
@@ -532,6 +530,7 @@ export const setupDrawer = ({
       }
 
       setDrawerMode('closed');
+
     } else {
       lastBackquoteTime = now;
       lastBackquoteTarget = active;

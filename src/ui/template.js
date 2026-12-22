@@ -21,7 +21,7 @@ export const drawerTemplate = /*html*/ `
             </div>
           </div>
           <div class="cm-scroll-wrap">
-            <div class="cm-note-content" contenteditable="true" spellcheck="false" data-placeholder="Здесь появится конспект..."></div>
+            <div class="cm-note-content"></div>
           </div>
         </section>
 

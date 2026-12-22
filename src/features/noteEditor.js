@@ -1,6 +1,50 @@
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import {
+  javascriptLanguage,
+  jsxLanguage,
+  tsxLanguage,
+  typescriptLanguage
+} from '@codemirror/lang-javascript';
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown';
+import { tags } from '@lezer/highlight';
+import { Strikethrough } from '@lezer/markdown';
+import { livePreview } from './livePreview.js';
+import { EditorState } from '@codemirror/state';
+import { EditorView, keymap, placeholder } from '@codemirror/view';
 import { STORAGE_NOTE_KEY } from '../config.js';
 import { storage } from '../core/storage.js';
 import { flashElement, getScrollBehavior } from '../core/utils.js';
+
+function resolveCodeLanguage(info) {
+  const lang = info.trim().toLowerCase();
+  if (lang === 'js' || lang === 'javascript' || lang === 'mjs' || lang === 'cjs') {
+    return javascriptLanguage;
+  }
+  if (lang === 'jsx') {
+    return jsxLanguage;
+  }
+  if (lang === 'ts' || lang === 'typescript') {
+    return typescriptLanguage;
+  }
+  if (lang === 'tsx') {
+    return tsxLanguage;
+  }
+  return null;
+}
+
+const codeHighlightStyle = HighlightStyle.define([
+  { tag: tags.comment, color: 'rgba(255, 255, 255, 0.36)', fontStyle: 'italic' },
+  { tag: [tags.keyword, tags.operatorKeyword, tags.controlKeyword, tags.definitionKeyword], color: '#c792ea' },
+  { tag: [tags.string, tags.special(tags.string)], color: '#a8d58c' },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: '#e5a971' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#7aa2f7' },
+  { tag: [tags.typeName, tags.className], color: '#e5c07b' },
+  { tag: tags.propertyName, color: '#7dcfff' },
+  { tag: [tags.variableName, tags.definition(tags.variableName)], color: 'rgba(255, 255, 255, 0.9)' },
+  { tag: [tags.operator, tags.punctuation, tags.bracket], color: 'rgba(255, 255, 255, 0.56)' },
+  { tag: tags.regexp, color: '#f7768e' }
+]);
 
 export const setupNoteEditor = ({
   noteContent,
@@ -8,145 +52,137 @@ export const setupNoteEditor = ({
   copyBtn,
   onHeadingsChange,
   onActiveHeadingChange,
-  onUserScroll,
+  onUserScroll
 }) => {
   let headings = [];
   let spyRaf = 0;
 
-  const getText = () => noteContent.innerText;
-
-  const renderText = (text) => {
-    noteContent.innerHTML = '';
-
-    if (!text) return;
-
-    text.split('\n').forEach((line) => {
-      const div = document.createElement('div');
-
-      if (line.length > 0) {
-        div.textContent = line;
-      } else {
-        div.appendChild(document.createElement('br'));
-      }
-
-      noteContent.appendChild(div);
-    });
-  };
-
-  const syncHeadings = () => {
+  const syncHeadings = (doc) => {
     const nextHeadings = [];
 
-    Array.from(noteContent.children).forEach((lineEl) => {
-      const rawText = lineEl.textContent.trim();
+    for (let i = 1; i <= doc.lines; i++) {
+      const line = doc.line(i);
+      const rawText = line.text.trim();
       const isSub = /^####\s+/.test(rawText);
       const isMain = /^#{1,3}\s+/.test(rawText);
       const label = rawText.replace(/^#{1,4}\s+/, '').trim();
-
-      lineEl.classList.toggle('cm-note-h1', isMain && !!label);
-      lineEl.classList.toggle('cm-note-h4', isSub && !!label);
 
       if ((isMain || isSub) && label) {
         nextHeadings.push({
           label,
           sub: isSub,
-          key: lineEl,
-          target: lineEl,
+          key: i,
+          pos: line.from
         });
       }
-    });
+    }
 
     headings = nextHeadings;
     onHeadingsChange?.(headings);
   };
 
-  const getHeadings = () => headings;
-
   const getActiveHeadingIndex = () => {
     if (headings.length === 0) return -1;
 
-    const canScroll = noteContent.scrollHeight > noteContent.clientHeight + 2;
+    const scroller = view.scrollDOM;
+    const canScroll = scroller.scrollHeight > scroller.clientHeight + 2;
     const atBottom =
-      noteContent.scrollTop + noteContent.clientHeight >= noteContent.scrollHeight - 2;
+      scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
 
     if (canScroll && atBottom) return headings.length - 1;
 
-    const probe = noteContent.getBoundingClientRect().top + noteContent.clientHeight * 0.3;
-
+    const probe = scroller.scrollTop + scroller.clientHeight * 0.3;
     let idx = 0;
 
     headings.forEach((item, i) => {
-      if (item.target.getBoundingClientRect().top <= probe) idx = i;
+      if (view.lineBlockAt(item.pos).top <= probe) idx = i;
     });
 
     return idx;
   };
 
+  const saved = storage.get(STORAGE_NOTE_KEY) || '';
+
+  const view = new EditorView({
+    state: EditorState.create({
+      doc: saved,
+      extensions: [
+        history(),
+        keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+        markdown({
+          base: markdownLanguage,
+          codeLanguages: resolveCodeLanguage,
+          extensions: [Strikethrough]
+        }),
+        syntaxHighlighting(codeHighlightStyle),
+        livePreview,
+        EditorView.lineWrapping,
+        placeholder('Здесь появится конспект...'),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return;
+
+          const text = update.state.doc.toString();
+
+          if (text.trim() === '') {
+            storage.remove(STORAGE_NOTE_KEY);
+          } else {
+            storage.set(STORAGE_NOTE_KEY, text);
+          }
+
+          syncHeadings(update.state.doc);
+          onActiveHeadingChange?.(getActiveHeadingIndex());
+        })
+      ]
+    }),
+    parent: noteContent
+  });
+
+  const scroller = view.scrollDOM;
+
+  const getText = () => view.state.doc.toString();
+
+  const setText = (text = '') => {
+    view.dispatch({
+      changes: {
+        from: 0,
+        to: view.state.doc.length,
+        insert: text
+      }
+    });
+  };
+
+  const getHeadings = () => headings;
+
   const scrollToHeading = (index) => {
     const item = headings[index];
+    if (!item) return;
 
-    if (!item?.target || !document.contains(item.target)) return;
+    const block = view.lineBlockAt(item.pos);
 
-    const top =
-      item.target.getBoundingClientRect().top -
-      noteContent.getBoundingClientRect().top +
-      noteContent.scrollTop;
-
-    noteContent.scrollTo({
-      top: Math.max(0, top - noteContent.clientHeight * 0.18),
-      behavior: getScrollBehavior(),
+    scroller.scrollTo({
+      top: Math.max(0, block.top - scroller.clientHeight * 0.18),
+      behavior: getScrollBehavior()
     });
 
-    flashElement(item.target, 'cm-note-flash');
+    const dom = view.domAtPos(item.pos);
+    const node = dom.node.nodeType === 1 ? dom.node : dom.node.parentElement;
+    const lineEl = node?.closest('.cm-line');
+
+    flashElement(lineEl, 'cm-note-flash');
   };
 
   const scrollToTop = () => {
     onUserScroll?.();
 
-    noteContent.scrollTo({
+    scroller.scrollTo({
       top: 0,
-      behavior: getScrollBehavior(),
+      behavior: getScrollBehavior()
     });
   };
 
-  const isScrolledFar = () => noteContent.scrollTop > noteContent.clientHeight * 1.5;
+  const isScrolledFar = () => scroller.scrollTop > scroller.clientHeight * 1.5;
 
-  const setText = (text) => {
-    if (!text || text.trim() === '') {
-      noteContent.innerHTML = '';
-      storage.remove(STORAGE_NOTE_KEY);
-    } else {
-      renderText(text);
-      storage.set(STORAGE_NOTE_KEY, text);
-    }
-
-    syncHeadings();
-    onActiveHeadingChange?.(getActiveHeadingIndex());
-  };
-
-  const load = () => {
-    const saved = storage.get(STORAGE_NOTE_KEY);
-
-    if (saved) renderText(saved);
-
-    syncHeadings();
-    onActiveHeadingChange?.(getActiveHeadingIndex());
-  };
-
-  noteContent.addEventListener('input', () => {
-    const text = getText();
-
-    if (text.trim() === '') {
-      noteContent.innerHTML = '';
-      storage.remove(STORAGE_NOTE_KEY);
-    } else {
-      storage.set(STORAGE_NOTE_KEY, text);
-    }
-
-    syncHeadings();
-    onActiveHeadingChange?.(getActiveHeadingIndex());
-  });
-
-  noteContent.addEventListener('scroll', () => {
+  scroller.addEventListener('scroll', () => {
     scrollTopBtn.classList.toggle('is-visible', isScrolledFar());
 
     if (spyRaf) return;
@@ -158,7 +194,7 @@ export const setupNoteEditor = ({
   }, { passive: true });
 
   ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((type) => {
-    noteContent.addEventListener(
+    scroller.addEventListener(
       type,
       () => {
         onUserScroll?.();
@@ -180,7 +216,8 @@ export const setupNoteEditor = ({
     setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
   });
 
-  load();
+  syncHeadings(view.state.doc);
+  onActiveHeadingChange?.(getActiveHeadingIndex());
 
   return {
     getText,
@@ -190,6 +227,6 @@ export const setupNoteEditor = ({
     scrollToHeading,
     scrollToTop,
     isScrolledFar,
-    getScrollElement: () => noteContent,
+    getScrollElement: () => scroller
   };
 };
