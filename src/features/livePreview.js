@@ -33,7 +33,6 @@ const CALLOUT_META = {
   quote: { label: 'Quote', cls: 'quote' }
 };
 
-
 const CALLOUT_ICONS = {
   note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
@@ -43,10 +42,6 @@ const CALLOUT_ICONS = {
   example: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
   quote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>'
 };
-
-const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
-
-const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
 class BulletWidget extends WidgetType {
   eq() {
@@ -86,81 +81,6 @@ class CalloutHeaderWidget extends WidgetType {
 
     wrap.appendChild(icon);
     wrap.appendChild(label);
-    return wrap;
-  }
-}
-
-class CodeFenceHeadWidget extends WidgetType {
-  constructor(lang) {
-    super();
-    this.lang = lang;
-  }
-
-  eq(other) {
-    return other.lang === this.lang;
-  }
-
-  toDOM(view) {
-    const wrap = document.createElement('span');
-    wrap.className = 'cm-lp-code-head';
-
-    const langEl = document.createElement('span');
-    langEl.className = 'cm-lp-code-lang';
-    langEl.textContent = this.lang;
-
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cm-lp-code-copy';
-    btn.title = 'Копировать код';
-    btn.innerHTML = COPY_ICON;
-
-    let timer = null;
-
-    const resetCopyState = () => {
-      clearTimeout(timer);
-      timer = null;
-      if (!btn.isConnected) return;
-      btn.classList.remove('is-copied');
-      btn.innerHTML = COPY_ICON;
-    };
-
-    btn.addEventListener('mousedown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-    });
-
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (!wrap.isConnected) return;
-
-      const pos = view.posAtDOM(wrap);
-      let node = syntaxTree(view.state).resolveInner(pos, 1);
-      while (node && node.name !== 'FencedCode') {
-        node = node.parent;
-      }
-      if (!node) return;
-
-      const doc = view.state.doc;
-      const firstLine = doc.lineAt(node.from);
-      const lastLine = doc.lineAt(node.to);
-      const hasClosing =
-        lastLine.number > firstLine.number && /^\s*(`{3,}|~{3,})\s*$/.test(lastLine.text);
-      const start = firstLine.to + 1;
-      const end = hasClosing ? Math.max(start, lastLine.from - 1) : node.to;
-      const code = start <= end ? doc.sliceString(start, end) : '';
-
-      navigator.clipboard?.writeText(code).catch(() => {});
-
-      btn.classList.add('is-copied');
-      btn.innerHTML = CHECK_ICON;
-      clearTimeout(timer);
-      timer = setTimeout(resetCopyState, 1400);
-    });
-
-    wrap.appendChild(langEl);
-    wrap.appendChild(btn);
     return wrap;
   }
 }
@@ -215,6 +135,7 @@ function buildDecorations(view) {
   const decos = [];
   const codeRanges = [];
   const linkRanges = [];
+  const hrLineNums = new Set();
   const decoratedQuoteLines = new Set();
   const replacedCalloutLines = new Set();
 
@@ -227,6 +148,18 @@ function buildDecorations(view) {
       to,
       enter(node) {
         const name = node.type.name;
+
+        if (name === 'HorizontalRule') {
+          const line = doc.lineAt(node.from);
+          hrLineNums.add(line.number);
+          const active = hasLineOverlap(doc, selection, node.from, node.to);
+          decos.push(
+            Decoration.line({
+              class: active ? 'cm-lp-hr cm-lp-hr--active' : 'cm-lp-hr'
+            }).range(line.from)
+          );
+          return;
+        }
 
         if (name === 'FencedCode') {
           codeRanges.push({ from: node.from, to: node.to });
@@ -452,6 +385,19 @@ function buildDecorations(view) {
       const line = doc.line(n);
       if (replacedCalloutLines.has(line.from)) continue;
 
+      if (
+        !hrLineNums.has(n) &&
+        !overlapsRanges(codeRanges, line.from, line.to) &&
+        /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line.text)
+      ) {
+        const active = hasLineOverlap(doc, selection, line.from, line.to);
+        decos.push(
+          Decoration.line({
+            class: active ? 'cm-lp-hr cm-lp-hr--active' : 'cm-lp-hr'
+          }).range(line.from)
+        );
+      }
+
       const re = /\[\[([^\]\n|]+)(?:\|([^\]\n]+))?\]\]/g;
       let m;
       while ((m = re.exec(line.text)) !== null) {
@@ -494,7 +440,8 @@ function buildDecorations(view) {
     }
   }
 
-  return Decoration.set(decos, true);
+  decos.sort((a, b) => a.from - b.from || a.to - b.to);
+  return Decoration.set(decos);
 }
 
 export const livePreview = ViewPlugin.fromClass(
